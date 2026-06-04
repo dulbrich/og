@@ -2,23 +2,36 @@ import { useState, useMemo } from 'react'
 import { translate } from './lib/translate.js'
 
 const DIRECTIONS = {
-  enToOg: { label: 'English → OG', from: 'English', to: 'OG', placeholder: 'Type some English here…' },
-  ogToEn: { label: 'OG → English', from: 'OG', to: 'English', placeholder: 'Type some OG here…' },
+  enToOg: { label: 'EN → OG', from: 'INPUT.en', to: 'OUTPUT.og', placeholder: 'type english here…' },
+  ogToEn: { label: 'OG → EN', from: 'INPUT.og', to: 'OUTPUT.en', placeholder: 'type og here…' },
+}
+
+/** A bordered terminal-style panel with a header strip. */
+function Panel({ title, right, children, className = '' }) {
+  return (
+    <div className={`border border-white/25 bg-black ${className}`}>
+      <div className="flex items-center justify-between border-b border-white/25 px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-white/60">
+        <span>{title}</span>
+        {right}
+      </div>
+      {children}
+    </div>
+  )
 }
 
 export default function App() {
   const [direction, setDirection] = useState('enToOg')
   const [input, setInput] = useState('David and Olivia are only here.')
   const [copied, setCopied] = useState(false)
-  const [showRules, setShowRules] = useState(false)
+  const [openSection, setOpenSection] = useState('rules') // 'rules' | 'about' | null
 
-  // Live translation — the explicit Translate button below also triggers this.
+  // Live translation — the explicit TRANSLATE button also drives this.
   const output = useMemo(() => translate(input, direction), [input, direction])
   const meta = DIRECTIONS[direction]
 
   function swap() {
     setDirection((d) => (d === 'enToOg' ? 'ogToEn' : 'enToOg'))
-    setInput(output) // feed the current result back in for an easy round-trip
+    setInput(output)
     setCopied(false)
   }
 
@@ -29,32 +42,43 @@ export default function App() {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      // Clipboard may be unavailable (e.g. non-secure context) — fail quietly.
+      /* clipboard unavailable — fail quietly */
     }
   }
 
+  function toggleSection(name) {
+    setOpenSection((s) => (s === name ? null : name))
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 font-display text-slate-800">
-      <div className="mx-auto flex min-h-screen max-w-4xl flex-col px-4 py-8 sm:px-6 sm:py-12">
+    <div className="crt-scanlines min-h-screen bg-black font-mono text-white selection:bg-white selection:text-black">
+      <div className="mx-auto flex min-h-screen max-w-4xl animate-flicker flex-col px-4 py-8 sm:px-6 sm:py-12">
         {/* Header */}
-        <header className="text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight text-indigo-700 sm:text-5xl">
-            OG Translator
-          </h1>
-          <p className="mt-2 text-base text-slate-500 sm:text-lg">
-            Translate English into <span className="font-semibold text-purple-600">OG</span>{' '}
-            (pronounced <em>Oh-Gee</em>) — and back again.
-          </p>
+        <header className="border border-white/25">
+          <div className="flex items-center gap-2 border-b border-white/25 px-3 py-1.5">
+            <span className="h-2.5 w-2.5 rounded-full border border-white/50" />
+            <span className="h-2.5 w-2.5 rounded-full border border-white/50" />
+            <span className="h-2.5 w-2.5 rounded-full border border-white/50" />
+            <span className="ml-2 text-xs uppercase tracking-[0.2em] text-white/50">
+              og://translator
+            </span>
+          </div>
+          <div className="px-4 py-6 sm:px-6 sm:py-8">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
+              OG TRANSLATOR<span className="ml-1 inline-block w-[0.6ch] animate-blink">_</span>
+            </h1>
+            <p className="mt-3 text-sm text-white/60 sm:text-base">
+              &gt; translate english into <span className="text-white">OG</span> (pronounced{' '}
+              <span className="text-white">oh-gee</span>) — and back again.
+            </p>
+          </div>
         </header>
 
         {/* Direction toggle */}
-        <div className="mt-8 flex justify-center">
-          <div
-            role="group"
-            aria-label="Translation direction"
-            className="inline-flex rounded-full bg-white p-1 shadow-sm ring-1 ring-slate-200"
-          >
-            {Object.entries(DIRECTIONS).map(([key, d]) => (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <span className="text-xs uppercase tracking-[0.2em] text-white/40">mode:</span>
+          <div role="group" aria-label="Translation direction" className="flex border border-white/25">
+            {Object.entries(DIRECTIONS).map(([key, d], i) => (
               <button
                 key={key}
                 type="button"
@@ -63,10 +87,12 @@ export default function App() {
                   setDirection(key)
                   setCopied(false)
                 }}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition sm:px-5 ${
+                className={`px-4 py-2 text-xs font-bold uppercase tracking-[0.15em] transition ${
+                  i === 1 ? 'border-l border-white/25' : ''
+                } ${
                   direction === key
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'bg-white text-black'
+                    : 'text-white/70 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 {d.label}
@@ -76,156 +102,201 @@ export default function App() {
         </div>
 
         {/* Translator panels */}
-        <main className="mt-6 grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+        <main className="mt-4 grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
           {/* Input */}
-          <section className="flex flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <label htmlFor="input" className="mb-2 text-sm font-semibold text-slate-500">
-              {meta.from}
-            </label>
+          <Panel
+            title={meta.from}
+            right={
+              input ? (
+                <button
+                  type="button"
+                  onClick={() => setInput('')}
+                  className="text-white/50 transition hover:text-white"
+                >
+                  [clear]
+                </button>
+              ) : null
+            }
+            className="flex flex-col"
+          >
             <textarea
               id="input"
+              aria-label={meta.from}
               value={input}
               onChange={(e) => {
                 setInput(e.target.value)
                 setCopied(false)
               }}
               placeholder={meta.placeholder}
-              className="min-h-[8rem] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-lg leading-relaxed outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-2 focus:ring-indigo-100"
+              spellCheck="false"
+              className="min-h-[9rem] flex-1 resize-none bg-transparent p-3 text-base leading-relaxed text-white caret-white outline-none placeholder:text-white/30 sm:text-lg"
             />
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
-              <span>{input.length} characters</span>
-              {input && (
-                <button
-                  type="button"
-                  onClick={() => setInput('')}
-                  className="font-semibold text-slate-400 hover:text-slate-600"
-                >
-                  Clear
-                </button>
-              )}
+            <div className="border-t border-white/15 px-3 py-1.5 text-xs text-white/40">
+              {input.length} chars
             </div>
-          </section>
+          </Panel>
 
           {/* Output */}
-          <section className="flex flex-col rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-500">{meta.to}</span>
+          <Panel
+            title={meta.to}
+            right={
               <button
                 type="button"
                 onClick={copyOutput}
                 disabled={!output}
-                className="rounded-lg px-2.5 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:text-slate-300"
+                className="text-white/60 transition hover:text-white disabled:text-white/20"
               >
-                {copied ? 'Copied!' : 'Copy'}
+                {copied ? '[copied]' : '[copy]'}
               </button>
-            </div>
+            }
+            className="flex flex-col"
+          >
             <output
-              className="min-h-[8rem] flex-1 whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-indigo-50/40 p-3 text-lg leading-relaxed text-indigo-900"
               aria-live="polite"
+              className="min-h-[9rem] flex-1 whitespace-pre-wrap break-words p-3 text-base leading-relaxed text-white sm:text-lg"
             >
-              {output || <span className="text-slate-300">Translation appears here…</span>}
+              {output || <span className="text-white/25">// translation appears here</span>}
             </output>
-          </section>
+            <div className="border-t border-white/15 px-3 py-1.5 text-xs text-white/40">
+              {output.length} chars
+            </div>
+          </Panel>
         </main>
 
         {/* Actions */}
-        <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
-            onClick={() => setInput((v) => v)} /* live-translates already; this re-affirms */
-            className="w-full rounded-xl bg-indigo-600 px-8 py-3 text-base font-bold text-white shadow-md transition hover:bg-indigo-700 active:scale-[0.99] sm:w-auto"
+            onClick={() => setInput((v) => v)}
+            className="w-full border border-white bg-white px-8 py-3 text-sm font-bold uppercase tracking-[0.2em] text-black transition hover:bg-white/0 hover:text-white active:translate-y-px sm:w-auto"
           >
-            Translate
+            ▸ Translate
           </button>
           <button
             type="button"
             onClick={swap}
-            className="w-full rounded-xl bg-white px-6 py-3 text-base font-semibold text-indigo-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 active:scale-[0.99] sm:w-auto"
+            className="w-full border border-white/40 px-6 py-3 text-sm font-bold uppercase tracking-[0.2em] text-white/80 transition hover:border-white hover:text-white active:translate-y-px sm:w-auto"
           >
-            ⇄ Swap direction
+            ⇄ Swap
           </button>
         </div>
 
         {/* Rules */}
-        <section className="mt-10">
+        <section className="mt-8">
           <button
             type="button"
-            onClick={() => setShowRules((s) => !s)}
-            aria-expanded={showRules}
-            className="flex w-full items-center justify-between rounded-2xl bg-white px-5 py-4 text-left shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
+            onClick={() => toggleSection('rules')}
+            aria-expanded={openSection === 'rules'}
+            className="flex w-full items-center justify-between border border-white/25 px-4 py-3 text-left transition hover:bg-white/5"
           >
-            <span className="text-lg font-bold text-slate-700">📖 How OG works &amp; how to use this app</span>
-            <span className="text-2xl text-slate-400">{showRules ? '−' : '+'}</span>
+            <span className="text-sm font-bold uppercase tracking-[0.2em]">&gt; rules.txt</span>
+            <span className="text-white/50">{openSection === 'rules' ? '[ − ]' : '[ + ]'}</span>
           </button>
 
-          {showRules && (
-            <div className="mt-3 space-y-6 rounded-2xl bg-white p-5 text-slate-700 shadow-sm ring-1 ring-slate-200 sm:p-6">
+          {openSection === 'rules' && (
+            <div className="space-y-6 border border-t-0 border-white/25 p-5 text-sm text-white/80 sm:p-6">
               <div>
-                <h2 className="text-lg font-bold text-indigo-700">The rules of OG</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  OG is built one word at a time. For each word:
-                </p>
-                <ol className="mt-3 list-decimal space-y-2 pl-5">
+                <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-white">
+                  // the rules of OG
+                </h2>
+                <p className="mt-2 text-white/50">OG is built one word at a time. For each word:</p>
+                <ol className="mt-3 list-decimal space-y-2 pl-5 marker:text-white/40">
                   <li>
-                    <strong>Reverse the spelling</strong> of the word.
+                    <span className="text-white">Reverse the spelling</span> of the word.
                   </li>
                   <li>
-                    If the original word started with a <strong>consonant</strong>, add{' '}
-                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-indigo-700">og</code>{' '}
-                    to the end.
+                    If the word started with a <span className="text-white">consonant</span>, add{' '}
+                    <code className="border border-white/30 px-1.5 py-0.5 text-white">og</code> to the
+                    end.
                   </li>
                   <li>
-                    If the original word started with a <strong>vowel</strong> (a, e, i, o, u), add{' '}
-                    <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-purple-700">gog</code>{' '}
-                    to the end instead.
+                    If the word started with a <span className="text-white">vowel</span> (a, e, i, o,
+                    u), add{' '}
+                    <code className="border border-white/30 px-1.5 py-0.5 text-white">gog</code>{' '}
+                    instead.
                   </li>
                 </ol>
               </div>
 
               <div>
-                <h3 className="font-bold text-slate-700">Examples</h3>
-                <ul className="mt-2 space-y-2 text-sm">
-                  <li className="rounded-lg bg-slate-50 p-3">
-                    <span className="font-semibold">David</span> → reverse to{' '}
-                    <span className="font-mono">divad</span> → starts with a consonant, so add{' '}
-                    <span className="font-mono">og</span> →{' '}
-                    <span className="font-bold text-indigo-700">Divadog</span>
+                <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-white">
+                  // examples
+                </h3>
+                <ul className="mt-2 space-y-2">
+                  <li className="border border-white/15 p-3">
+                    <span className="text-white">David</span> &rarr; reverse{' '}
+                    <span className="text-white/60">divad</span> &rarr; consonant, add{' '}
+                    <span className="text-white/60">og</span> &rarr;{' '}
+                    <span className="font-bold text-white">Divadog</span>
                   </li>
-                  <li className="rounded-lg bg-slate-50 p-3">
-                    <span className="font-semibold">Only</span> → reverse to{' '}
-                    <span className="font-mono">ylno</span> → starts with a vowel, so add{' '}
-                    <span className="font-mono">gog</span> →{' '}
-                    <span className="font-bold text-purple-700">Ylnogog</span>
+                  <li className="border border-white/15 p-3">
+                    <span className="text-white">Only</span> &rarr; reverse{' '}
+                    <span className="text-white/60">ylno</span> &rarr; vowel, add{' '}
+                    <span className="text-white/60">gog</span> &rarr;{' '}
+                    <span className="font-bold text-white">Ylnogog</span>
                   </li>
                 </ul>
-                <p className="mt-2 text-sm text-slate-500">
-                  Capital letters are kept: a word that starts with a capital in English stays
-                  capitalized in OG. Spaces and punctuation are left exactly as they are.
+                <p className="mt-2 text-white/50">
+                  Capital letters are kept, and spaces / punctuation pass through untouched.
                 </p>
               </div>
 
               <div>
-                <h3 className="font-bold text-slate-700">How to use this app</h3>
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-                  <li>Pick a direction at the top: <strong>English → OG</strong> or <strong>OG → English</strong>.</li>
-                  <li>Type or paste your text into the left box.</li>
-                  <li>Press <strong>Translate</strong> — the result shows on the right (it also updates as you type).</li>
-                  <li>Use <strong>Copy</strong> to grab the result, or <strong>⇄ Swap direction</strong> to translate it back.</li>
+                <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-white">
+                  // how to use
+                </h3>
+                <ol className="mt-2 list-decimal space-y-1 pl-5 marker:text-white/40">
+                  <li>
+                    Pick a mode: <span className="text-white">EN → OG</span> or{' '}
+                    <span className="text-white">OG → EN</span>.
+                  </li>
+                  <li>Type or paste your text into the input panel.</li>
+                  <li>
+                    Press <span className="text-white">▸ Translate</span> — output updates live as you
+                    type.
+                  </li>
+                  <li>
+                    Use <span className="text-white">[copy]</span> to grab it, or{' '}
+                    <span className="text-white">⇄ Swap</span> to translate back.
+                  </li>
                 </ol>
               </div>
 
-              <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-100">
-                <strong>One small note:</strong> turning OG back into English works for normal words,
-                but OG can be a little ambiguous in rare cases (a few different English words can
-                produce very similar OG words). If a translated-back word looks slightly off, that's
-                why!
+              <div className="border border-white/20 p-3 text-white/60">
+                <span className="text-white">! note:</span> turning OG back into English works for
+                normal words, but OG is slightly ambiguous in rare cases — a few words may not
+                round-trip perfectly.
               </div>
             </div>
           )}
         </section>
 
-        <footer className="mt-10 text-center text-xs text-slate-400">
-          Made for OG speakers everywhere. 💜
+        {/* About */}
+        <section className="mt-4">
+          <button
+            type="button"
+            onClick={() => toggleSection('about')}
+            aria-expanded={openSection === 'about'}
+            className="flex w-full items-center justify-between border border-white/25 px-4 py-3 text-left transition hover:bg-white/5"
+          >
+            <span className="text-sm font-bold uppercase tracking-[0.2em]">&gt; about.txt</span>
+            <span className="text-white/50">{openSection === 'about' ? '[ − ]' : '[ + ]'}</span>
+          </button>
+
+          {openSection === 'about' && (
+            <div className="border border-t-0 border-white/25 p-5 text-sm sm:p-6">
+              <p className="leading-relaxed text-white/80">
+                <span className="text-white/40">$</span> OG was made by{' '}
+                <span className="font-bold text-white">Harvey Ulbrich</span> in{' '}
+                <span className="font-bold text-white">2026</span> at the age of{' '}
+                <span className="font-bold text-white">7</span>.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <footer className="mt-8 border-t border-white/15 pt-4 text-center text-xs uppercase tracking-[0.2em] text-white/30">
+          OG language — est. 2026
         </footer>
       </div>
     </div>
